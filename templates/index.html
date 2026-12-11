@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#EAF1EE">
+  <meta name="description" content="Make sense of your week. Upload a CSV time log and explore your time by category with Life Planning Analysis.">
+  <title>Life Planning Analysis — Weekly Time Overview</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='i18n.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='activity-content.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='calendar.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='log-history.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+<svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+ <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+ <symbol id="i-palette" viewBox="0 0 24 24"><path d="M21 11c0 6-5 3-5 6 0 2-1 4-4 4a9 9 0 1 1 9-10Z"/><path d="M7 10h.01M10 6h.01M15 7h.01M18 11h.01" stroke-width="3"/></symbol>
+ <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3m-4 4 4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+ <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v13m-4-4 4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+ <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+ <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.01"/></symbol>
+ <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6M8 13h8m-8 4h5"/></symbol>
+ <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"/></symbol>
+ <symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 20v-5m7 5V9m7 11V4"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></symbol>
+ <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+</svg>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+<div class="app-shell">
+ <aside class="sidebar glass">
+   <a class="brand" href="/" aria-label="Life Planning Analysis home"><span class="brand-mark">L</span><span class="brand-title">Life Planning<span>Analysis</span></span></a>
+   <nav aria-label="Main navigation">
+    <button class="nav-item active" data-view="overview" aria-current="page"><svg><use href="#i-grid"/></svg>Overview</button>
+    <button class="nav-item" data-view="log"><svg><use href="#i-clock"/></svg>Time log<span class="nav-count" id="nav-count">—</span></button>
+    <button class="nav-item" data-view="calendar"><svg><use href="#i-calendar"/></svg>Task Milestones</button>
+    <button class="nav-item" data-view="history"><svg><use href="#i-file"/></svg>Log history</button>
+   </nav>
+   <div class="language-switch" role="group" aria-label="Language / 語言"><button data-language="zh-TW" type="button">繁體中文</button><button data-language="en" type="button">English</button></div>
+   <div class="sidebar-bottom">
+    <button class="method-link" id="sidebar-upload"><svg><use href="#i-upload"/></svg>Upload CSV</button>
+    <button class="method-link" id="method-open"><svg><use href="#i-info"/></svg>How it works</button>
+    <div class="sidebar-footer"><span class="tiny-logo">L</span><span>Life planning analysis</span><span class="version">v1.0</span></div>
+   </div>
+ </aside>
+ <main id="main">
+  <div class="page-heading"><div><h1 id="page-title">Weekly time overview</h1><p id="page-subtitle" hidden></p></div><div class="page-actions"><button type="button" class="secondary-button" id="template-open"><svg><use href="#i-download"/></svg>Download template</button><button class="primary-button" id="upload-open"><svg><use href="#i-upload"/></svg>Upload CSV</button></div></div>
+  <section class="period-toolbar" aria-label="Analysis period">
+   <div class="period-switch" role="group" aria-label="Period type"><button data-period="midweek">Midweek <span>Sun–Wed</span></button><button data-period="week" class="selected" aria-pressed="true">Full week <span>Sun–Sat</span></button></div>
+   <div class="date-chip"><svg><use href="#i-calendar"/></svg><span id="date-range">Loading your week…</span></div>
+  </section>
+  <div class="source-row"><div class="source-label"><svg><use href="#i-file"/></svg><span id="source-label">Opening example dataset…</span><button class="text-button" id="load-example" hidden>Load example</button></div><button class="export-button" id="export" disabled><svg><use href="#i-download"/></svg>Export summary</button></div>
+  <div id="load-error" class="error-banner" role="alert" hidden></div>
+  <div id="dashboard" aria-busy="true">
+   <section id="overview-view" class="view-section">
+    <div class="metric-grid">
+     <article class="metric-card glass"><div class="metric-top">Logged time<span class="metric-icon"><svg><use href="#i-clock"/></svg></span></div><div class="metric-number"><span id="total-hours">—</span><small>hrs</small></div><div class="metric-foot" id="entries-caption">From your time log</div></article>
+     <article class="metric-card glass"><div class="metric-top">Daily average<span class="metric-icon"><svg><use href="#i-bars"/></svg></span></div><div class="metric-number"><span id="average-hours">—</span><small>hrs / day</small></div><div class="metric-foot" id="days-caption">Across the selected period</div></article>
+     <article class="metric-card glass"><div class="metric-top">Top category<span class="metric-icon"><svg><use href="#i-spark"/></svg></span></div><div class="metric-category" id="top-category">—</div><div class="metric-foot" id="top-caption">Your leading category</div></article>
+     <article class="metric-card glass"><div class="metric-top">Active categories<span class="metric-icon"><svg><use href="#i-grid"/></svg></span></div><div class="metric-number"><span id="category-count">—</span><small>/ <span id="all-count">11</span></small></div></article>
+    </div>
+    <div class="chart-grid">
+     <article class="card glass distribution-card"><div class="card-heading"><div><h2>Time by category</h2></div><svg class="muted-icon"><use href="#i-palette"/></svg></div><div class="donut-wrap"><div id="donut" class="donut" role="img" aria-label="Category time distribution"><div class="donut-center"><span id="donut-hours">—</span><small>hours logged</small></div></div></div><div id="donut-legend" class="donut-legend"></div></article>
+     <article class="card glass rhythm-card"><div class="card-heading"><div><h2>Daily logged hours</h2></div></div><div id="daily-chart" class="daily-chart" aria-label="Daily hours by category"></div><div class="daily-key"><span><span class="key-swatch"></span>Colored by category</span><span>Select a day to view entries <svg><use href="#i-arrow"/></svg></span></div><div class="rhythm-summary" id="rhythm-summary"></div></article>
+    </div>
+    <div class="lower-grid">
+     <article class="card glass category-card"><div class="card-heading"><div><h2>Category totals</h2></div><button class="text-button" id="see-log">View time log <svg><use href="#i-arrow"/></svg></button></div><div class="category-table-head"><span>CATEGORY</span><span>HOURS</span><span>SHARE</span></div><div id="category-breakdown"></div></article>
+     <div class="reflection-column"><button class="data-note glass" id="data-note-open"><span class="info-bubble"><svg><use href="#i-info"/></svg></span><span><strong id="data-note-title">About these numbers</strong><small id="data-note-copy">Time ranges, categories &amp; overlaps</small></span><svg class="note-arrow"><use href="#i-arrow"/></svg></button></div>
+    </div>
+   </section>
+   <section id="log-view" class="view-section" hidden>
+    <article class="card glass log-card"><div class="card-heading"><div><h2>The details behind your week</h2><p>Explore your time, one entry at a time.</p></div><span class="unit-pill" id="log-count">0 ENTRIES</span></div><div class="log-filters"><label class="search-box"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search your time log…" aria-label="Search time log"></label><select id="category-filter" aria-label="Filter category"><option value="">All categories</option></select><select id="day-filter" aria-label="Filter day"><option value="">All days</option></select><button class="text-button" id="clear-filters">Clear</button></div><div class="table-scroll"><table><thead><tr><th>DAY</th><th>TIME</th><th>CATEGORY</th><th>ACTIVITY</th><th>HOURS</th></tr></thead><tbody id="log-body"></tbody></table></div><p class="table-note" id="log-note"></p></article>
+   </section>
+   <section id="calendar-view" class="view-section" hidden>
+    <div class="calendar-toolbar"><div class="calendar-source"><span class="status-dot"></span><span>Shared tasks · saved on this server</span></div><button id="calendar-add" class="primary-button" type="button">New task</button></div>
+    <div class="calendar-actions" aria-label="Task data"><button id="calendar-refresh" class="secondary-button" type="button">Refresh tasks</button><a id="calendar-download" class="secondary-button" href="/api/calendar/backup"><svg aria-hidden="true"><use href="#i-download"/></svg>Download backup</a><button id="calendar-import" class="secondary-button" type="button"><svg aria-hidden="true"><use href="#i-upload"/></svg>Import backup</button></div>
+    <div id="calendar-message" class="calendar-message" role="status" aria-live="polite"></div>
+    <div id="calendar-error" class="error-banner" role="alert" hidden></div>
+    <div class="calendar-tabs" role="tablist" aria-label="Task views">
+     <button id="tracker-tab" role="tab" aria-controls="tracker-panel" data-calendar-tab="tracker" aria-selected="true">Weekly milestones</button>
+     <button id="checklist-tab" role="tab" aria-controls="checklist-panel" data-calendar-tab="checklist" aria-selected="false" tabindex="-1">Checklist</button>
+     <button id="pipeline-tab" role="tab" aria-controls="pipeline-panel" data-calendar-tab="pipeline" aria-selected="false" tabindex="-1">Progress board</button>
+    </div>
+    <div id="calendar-content" aria-busy="false">
+     <section id="tracker-panel" role="tabpanel" aria-labelledby="tracker-tab"></section>
+     <section id="checklist-panel" role="tabpanel" aria-labelledby="checklist-tab" hidden></section>
+     <section id="pipeline-panel" role="tabpanel" aria-labelledby="pipeline-tab" hidden></section>
+    </div>
+   </section>
+  </div>
+  <section id="history-view" class="view-section" aria-labelledby="page-title" hidden>
+    <aside id="history-calendar" class="history-calendar glass" aria-label="Log calendar" hidden>
+     <div class="history-month-nav">
+      <button id="history-prev-month" type="button" aria-label="Previous month">‹</button>
+      <select id="history-month" aria-label="Choose month"></select>
+      <button id="history-next-month" type="button" aria-label="Next month">›</button>
+     </div>
+     <div id="history-weekdays" class="history-weekdays" aria-hidden="true"></div>
+     <div id="history-days" class="history-days" role="group" aria-label="Choose a day"></div>
+     <div class="history-calendar-footer">
+      <span id="history-legend">Days with entries</span>
+      <button id="history-all-dates" type="button">All dates</button>
+     </div>
+    </aside>
+   <form id="history-filters" class="history-filters" role="search" aria-label="Search log history">
+    <label class="search-box"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="history-query" type="search" aria-label="Search log history" placeholder="Search activity, date or filename…"></label>
+    <select id="history-category" aria-label="Filter category"><option value="">All categories</option></select>
+    <button class="text-button" id="history-clear" type="button">Clear</button>
+   </form>
+   <p id="history-skipped" class="error-banner" hidden></p>
+    <div class="history-card glass">
+     <div class="history-status-row">
+      <h2 id="history-scope">All entries</h2>
+      <p id="history-status" role="status" tabindex="-1"></p>
+      <button id="history-reload" type="button" class="secondary-button"><svg aria-hidden="true"><use href="#i-file"/></svg>Reload logs</button>
+      <button id="history-retry" type="button" class="secondary-button" hidden>Retry</button>
+     </div>
+     <div id="history-results"></div>
+     <div id="history-pagination" class="history-pagination" role="group" aria-label="Result pages" hidden>
+      <button id="history-prev" type="button" class="secondary-button">Previous page</button>
+      <button id="history-next" type="button" class="secondary-button">Next page</button>
+     </div>
+    </div>
+  </section>
+ </main>
+</div>
+<dialog id="upload-dialog" class="glass modal" aria-labelledby="upload-title">
+ <form id="upload-form">
+  <div class="upload-dialog-heading"><h2 id="upload-title">Upload CSV</h2><button type="button" class="icon-button close-dialog" aria-label="Close upload dialog"><svg><use href="#i-close"/></svg></button></div>
+  <p class="upload-intro">Choose the period and upload your CSV time log.</p>
+  <label for="upload-period" class="field-label">ANALYSIS PERIOD</label>
+  <select id="upload-period"><option value="week">Past week · Sunday–Saturday</option><option value="midweek">Pre-Midweek · Sunday–Wednesday</option></select>
+  <label id="drop-zone" class="drop-zone"><input id="csv-file" type="file" accept=".csv,text/csv"><svg><use href="#i-file"/></svg><strong id="file-label">Choose a CSV or drop it here</strong><span>UTF-8 CSV · up to 5 MB</span></label>
+  <p id="upload-error" class="form-error" role="alert" hidden></p>
+  <button id="analyze-button" type="submit" class="primary-button" disabled>Analyze my time <svg><use href="#i-arrow"/></svg></button>
+  <p class="upload-privacy">CSV files are saved on this server and shared across devices. Anyone with this URL can view them.</p>
+ </form>
+</dialog>
+<dialog id="template-dialog" class="glass modal template-modal" aria-labelledby="template-title">
+ <div class="calendar-dialog-heading"><h2 id="template-title">Download template</h2><button type="button" class="secondary-button close-dialog">Close</button></div>
+<div id="template-section" class="template-body">
+  <label class="calendar-field" for="template-date">Choose the starting Sunday<input id="template-date" type="date" min="0001-01-07" max="9999-12-19" step="7" required aria-describedby="template-date-help template-date-error"></label>
+  <p id="template-date-help">Choose a Sunday. Templates end on Wednesday or Saturday.</p>
+  <p id="template-date-error" class="form-error" role="alert" hidden>Choose a Sunday to download a template.</p>
+  <div class="template-downloads">
+   <a id="template-midweek" class="secondary-button" href="/api/template/midweek" download><svg><use href="#i-download"/></svg><span>Pre-Midweek CSV · Sun–Wed</span></a>
+   <a id="template-week" class="secondary-button" href="/api/template/week" download><svg><use href="#i-download"/></svg><span>Full-week CSV · Sun–Sat</span></a>
+  </div>
+  <ol class="template-instructions"><li>Open in Excel and update the dates and time ranges. Copy rows to add time slots.</li><li>Write each activity in its category column. Keep the headers unchanged.</li><li>Save as CSV UTF-8, then upload it here with the matching period.</li></ol>
+ </div>
+</dialog>
+<dialog id="method-dialog" class="glass modal method-modal"><div class="modal-heading"><div class="modal-symbol"><svg><use href="#i-info"/></svg></div><button class="icon-button close-dialog" aria-label="Close calculation details"><svg><use href="#i-close"/></svg></button></div><h2>A clear view of the numbers.</h2><p>Here’s how your time log becomes your overview.</p><div class="method-details"><h3>One week, two perspectives</h3><p>Pre-Midweek covers Sunday–Wednesday (4 days). Past week covers Sunday–Saturday (7 days). Dates come from your file, so you can review any recorded week. Missing days are shown as unlogged.</p><h3>Hours from your time ranges</h3><p>Each entry’s duration comes from its start and end time. Overnight entries are split at midnight, and only time inside the selected period is included. A daily average uses all 4 or 7 calendar days.</p><h3>Shared time &amp; overlapping entries</h3><p>When multiple category cells are filled, the entry’s duration is divided equally. Separate overlapping entries each contribute to logged hours; occupied time counts their combined time only once.</p><h3>Your file stays yours</h3><p>The latest CSV for each period is saved on this server. Other devices can reload this URL to see the latest analysis. Anyone with this URL can view the shared data. Examples omit activity notes.</p></div><div id="method-warnings" class="method-warnings"></div></dialog>
+<dialog id="calendar-import-dialog" class="glass modal calendar-task-dialog" aria-labelledby="calendar-import-title">
+ <form id="calendar-import-form">
+  <div class="calendar-dialog-heading"><h2 id="calendar-import-title">Import task backup</h2><button type="button" class="secondary-button close-dialog">Close</button></div>
+  <p class="calendar-help">Append saved tasks and all milestone weeks. Matching IDs are added as new copies.</p>
+  <label class="calendar-field">Backup CSV<input id="calendar-backup-file" type="file" accept=".csv,text/csv" required></label>
+  <p class="calendar-help">UTF-8 CSV · up to 5 MB. Save your edits before downloading a backup.</p>
+  <p id="calendar-import-error" class="form-error" role="alert" hidden></p>
+  <button id="calendar-import-submit" type="submit" class="primary-button">Append tasks</button>
+ </form>
+</dialog>
+<dialog id="calendar-delete-dialog" class="glass modal calendar-task-dialog" aria-labelledby="calendar-delete-title">
+ <form id="calendar-delete-form">
+  <div class="calendar-dialog-heading"><h2 id="calendar-delete-title">Delete task?</h2><button type="button" class="secondary-button close-dialog">Cancel</button></div>
+  <p id="calendar-delete-name" class="calendar-delete-name"></p>
+  <p class="calendar-help">This permanently deletes the task and all its milestones. Download a backup first if you want to keep them.</p>
+  <p id="calendar-delete-error" class="form-error" role="alert" hidden></p>
+  <div class="calendar-delete-actions"><button type="button" class="secondary-button close-dialog">Cancel</button><button id="calendar-delete-confirm" type="submit" class="secondary-button danger-button">Delete task</button></div>
+ </form>
+</dialog>
+<dialog id="calendar-task-dialog" class="glass modal calendar-task-dialog" aria-labelledby="calendar-task-title">
+ <form id="calendar-task-form">
+  <div class="calendar-dialog-heading"><h2 id="calendar-task-title">New task</h2><button type="button" class="secondary-button close-dialog">Close</button></div>
+  <label class="calendar-field">Task title<input id="task-title" name="title" maxlength="160" required></label>
+  <label class="calendar-field">Task category<select id="task-category" name="category" required>{% for category in task_categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}</select></label>
+  <div class="calendar-form-grid"><label class="calendar-field">Start date (optional)<input id="task-start" name="startDate" type="date"></label><label class="calendar-field">Expected weeks<input id="task-weeks" name="expectedWeeks" type="number" min="1" max="104" step="1" value="4" required></label></div>
+  <label class="calendar-field calendar-derived-field">Target end date (automatic)<input id="task-end" type="date" readonly aria-describedby="task-end-hint"></label>
+  <p id="task-end-hint" class="calendar-field-hint">Calculated from the start date and expected weeks.</p>
+  <p class="calendar-help">Plan 1–104 weeks. Reducing the plan keeps later milestones for reuse.</p>
+  <p id="task-form-error" class="form-error" role="alert" hidden></p>
+  <button id="task-save" type="submit" class="primary-button">Save task</button>
+ </form>
+</dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

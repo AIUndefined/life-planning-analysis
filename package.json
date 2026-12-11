@@ -1,0 +1,10 @@
+{
+  "name": "tempo-life-planning",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Flask time-log analysis with a Liquid Glass dashboard",
+  "scripts": {
+    "build": ".venv/bin/python scripts/build.py",
+    "start": ".venv/bin/waitress-serve --host 127.0.0.1 --port 5055 app:app"
+  }
+}
