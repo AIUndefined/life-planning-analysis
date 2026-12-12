@@ -20,6 +20,7 @@ h1 { font-size: clamp(2rem, 5vw, 3.6rem); line-height: 1.15; margin: 0; }
 h2 { font-size: 1.35rem; margin: 0; }
 a { color: #225b45; text-underline-offset: .2em; }
 a:focus-visible { outline: 2px solid #277d5f; outline-offset: 4px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
 .primary {
   display: inline-block;
   padding: .65rem 1rem;
