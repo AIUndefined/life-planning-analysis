@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: life-planning-analysis-demo
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: pip install -r requirements.txt
+    startCommand: python scripts/demo.py --host 0.0.0.0 --port "$PORT"
+    healthCheckPath: /health
