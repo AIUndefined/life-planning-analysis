@@ -303,6 +303,34 @@
 .activity-reader-body .architecture-source pre.activity-diagram{margin:0;font-size:12px;background:#f3f6f4;scrollbar-width:thin;scrollbar-color:#b6c8bc transparent}
 @media(max-width:680px){.summary-reader .activity-prose [data-level="2"]{font-size:16px}.activity-prose figure.activity-architecture{padding:16px}.architecture-branches>section{padding:14px}}
 @media(max-width:520px){.architecture-branches{grid-template-columns:1fr}}
+.activity-flowchart .architecture-root{
+  margin:0;width:fit-content;text-align:start
+}
+.activity-flowchart .architecture-root::after{content:none}
+.activity-reader-body .activity-prose .activity-flowchart ul{
+  --flow-line:#769a89;
+  list-style:none;max-width:none;margin:0;padding-inline-start:18px
+}
+.activity-reader-body .activity-prose .activity-flowchart li{
+  position:relative;margin:0;padding:9px 0 0 16px;min-width:0;
+  line-height:1.5;white-space:normal;overflow-wrap:anywhere
+}
+.activity-flowchart li::before,.activity-flowchart li::after{
+  content:"";position:absolute;inset-inline-start:0;pointer-events:none
+}
+.activity-flowchart li::before{inset-block:0;border-inline-start:1px solid var(--flow-line)}
+.activity-flowchart li:last-child::before{height:24px}
+.activity-flowchart li::after{inset-block-start:24px;width:16px;border-top:1px solid var(--flow-line)}
+.activity-flowchart li>span{
+  display:inline-block;max-width:100%;min-height:30px;padding:4px 10px;
+  border:1px solid #d5e4db;border-radius:7px;background:#f8fbf9;color:#2c5140
+}
+.activity-flowchart-branches>li>span{font-weight:650}
+@media(max-width:520px){
+  .activity-reader-body .activity-prose .activity-flowchart ul{padding-inline-start:10px}
+  .activity-reader-body .activity-prose .activity-flowchart li{padding-inline-start:12px}
+  .activity-flowchart li::after{width:12px}
+}
 .activity-table-wrap{max-width:100%;margin:18px 0 26px;overflow-x:auto;overscroll-behavior-x:contain;border:1px solid #dce5df;border-radius:12px;background:#fff}
 .activity-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;line-height:1.7}
 .activity-table th,.activity-table td{padding:12px 16px;vertical-align:top;white-space:normal;overflow-wrap:anywhere;letter-spacing:0;text-transform:none;text-align:left}
@@ -395,6 +423,33 @@
 #history-reload svg{width:14px;height:14px}
 .history-status-row,.history-pagination{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px}
 .history-status-row{justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #d2dfd5}
+.history-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.period-toolbar{flex-wrap:wrap}
+.week-review{
+  display:flex;align-items:center;gap:3px;max-width:100%;padding:4px;
+  border:1px solid #ffffffbd;border-radius:12px;
+  background:linear-gradient(145deg,#ffffffb3,#edf5ef8f);
+  box-shadow:inset 0 1px 0 #ffffffd9,0 3px 10px #24483b0a
+}
+.week-review button{
+  flex:none;display:grid;place-items:center;min-width:36px;min-height:36px;
+  border-radius:8px;color:#345e4c;font-size:20px;line-height:1
+}
+.week-review button:not(:disabled):hover{background:#fff}
+.week-review button:disabled{cursor:default;opacity:.55}
+.period-toolbar .week-review .date-chip{
+  align-self:center;justify-content:center;min-width:0;gap:6px;padding:3px 6px;
+  background:transparent;border:0;text-align:center;white-space:normal;
+  font-size:12px;line-height:1.4;color:#355849;font-variant-numeric:tabular-nums
+}
+.week-review .date-chip svg{flex:none}
+#review-latest{
+  margin-inline-start:3px;padding:0 10px;background:#dfeee5;
+  color:#245843;font-size:12px;font-weight:650;white-space:nowrap
+}
+#review-latest:not(:disabled):hover{background:#cee5d8}
+#review-latest:disabled{background:#e7eeea;color:#506b5c;opacity:.8}
+@media(max-width:650px){.week-review{width:100%}.week-review .date-chip{flex:1}}
 #history-scope{margin:0;font-size:18px;line-height:1.45;letter-spacing:0}
 #history-status{margin:0;color:#526b5c;font-size:12px;line-height:1.6}
 #history-skipped{margin:0 0 16px;overflow-wrap:anywhere}
@@ -445,3 +500,7 @@
 .activity-detail-reader .activity-code-example{margin:16px 0 24px}
 .activity-code-example figcaption{font-weight:600;font-size:14px;line-height:1.6;color:#315441}
 .activity-detail-reader .activity-code-example pre{margin:6px 0 0}
+
+.activity-split .architecture-root{width:min(100%, 18rem);font-size:14px}
+.activity-split .architecture-branches{text-align:center;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.activity-prose .activity-split h5{margin-bottom:4px}

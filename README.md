@@ -29,9 +29,9 @@ npm start
 
 | 頁面 | 用途 |
 | --- | --- |
-| 總覽 | 查看每日時數與分類占比，下載範本、上傳 CSV 或匯出分類摘要。 |
+| 總覽 | 切換目前資料與歷史週次，查看每日時數和分類占比，或匯出所選週次的摘要。 |
 | 時間紀錄 | 依日期、分類或關鍵字篩選本期紀錄，並開啟活動全文。 |
-| 歷史日誌 | 用行事曆選日期，或依活動內容、日期與檔名搜尋。日期由近到遠，同一天依開始時間由早到晚。 |
+| 歷史日誌 | 依日期、分類或關鍵字找活動，下載所有符合篩選的分類時數摘要。CSV 摘要省略活動原文。 |
 | 任務里程碑 | 規劃每週里程碑、編輯重點與追蹤進度。可下載 CSV 備份，匯入時追加任務。 |
 
 ### 記錄與上傳
@@ -94,9 +94,9 @@ Open [the local dashboard](http://127.0.0.1:5055). The build checks Python and J
 
 | Page | What you can do |
 | --- | --- |
-| Overview | Compare category shares and daily hours. Download a blank template, upload a CSV, or export a category summary. |
+| Overview | Switch between the current dataset and archived weeks. Compare daily hours and category shares, or export the selected week's summary. |
 | Time log | Filter the current period by date, category, or keyword. Open long notes in the activity reader. |
-| Log history | Search activity text, dates, or filenames. Select a day in the calendar and open an entry to read its full note. Results show the newest dates first and sort each day by start time. |
+| Log history | Filter activities by date, category, or keyword. Download category totals for all matching results. The CSV summary omits activity notes. |
 | Task Milestones | Plan weekly milestones, track completion, and edit task and weekly summaries. View progress in the tracker, checklist, or board. Export tasks as CSV or import a backup to append tasks. |
 
 ### Record and upload time

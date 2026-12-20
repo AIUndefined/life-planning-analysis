@@ -1,6 +1,16 @@
 "use strict";
 // Translate interface copy only; uploaded CSV descriptions and canonical keys stay intact.
 const translations = {
+"Weekly review":"每週回顧",
+"Older week":"上一週",
+"Newer week":"下一週",
+"Latest week":"最新一週",
+"Archived week":"歷史週報",
+"Could not load archived weeks.":"無法載入歷史週次。",
+"No archived entries for this week.":"這一週沒有歷史紀錄。",
+"No Sunday–Wednesday entries for this week.":"這一週的週日到週三沒有紀錄。",
+"The log archive is unavailable.":"目前無法讀取歷史日誌。",
+"Download review summary":"下載回顧摘要",
 "Log history":"歷史日誌",
 "Reload logs":"重新載入日誌",
 "Reloading logs…":"正在重新載入日誌…",
@@ -175,6 +185,7 @@ function tr(value) {
   const patterns = [
     [/^Imported (\d+) tasks\. Your task list is updated\.$/,(_,n)=>`已追加 ${n} 個任務，所有檢視已同步更新。`],
     [/^(.*) · (\d+) entries$/,(_,s,n)=>`${tr(s)} · ${n} 筆紀錄`],
+    [/^(\d+) entr(?:y|ies)$/,(_,n)=>`${n} 筆紀錄`],
     [/^(\d+) entries in (\d+) days$/,(_,n,d)=>`${d} 天，共 ${n} 筆紀錄`],
     [/^Across (\d+) calendar days · (\d+) logged$/,(_,d,n)=>`${d} 個日曆日 · ${n} 天有紀錄`],
     [/^(.*) hrs · (.*)% of logged time$/,(_,h,p)=>`${h} 小時 · 占總時數 ${p}%`],

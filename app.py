@@ -13,9 +13,9 @@ from pathlib import Path
 from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.utils import secure_filename
 from werkzeug.exceptions import RequestEntityTooLarge
-from analysis import CATEGORY_COLORS, LogError, parse_csv
+from analysis import CATEGORY_COLORS, PERIODS, LogError, parse_csv
 from calendar_tasks import TASK_CATEGORIES, calendar_api
-from log_history import history_page
+from log_history import archive_review, archive_weeks, history_page, history_summary
 
 ROOT = Path(__file__).resolve().parent
 app = Flask(__name__)
@@ -66,6 +66,54 @@ def archived_entries():
         ))
     except OSError:
         return jsonify(error="The log archive is unavailable."), 503
+
+
+@app.get("/api/history/weeks")
+def archived_weeks():
+    try:
+        return jsonify(weeks=archive_weeks(app.config["HISTORY_DIR"]))
+    except OSError:
+        return jsonify(error="The log archive is unavailable."), 503
+
+
+@app.get("/api/history/weeks/<week>/<period>")
+def archived_week(week, period):
+    if period not in PERIODS:
+        return jsonify(error="Unknown period."), 400
+    try:
+        data = archive_review(app.config["HISTORY_DIR"], week, period)
+    except LogError as exc:
+        return jsonify(error=str(exc)), 400
+    except OSError:
+        return jsonify(error="The log archive is unavailable."), 503
+    if data is None:
+        return jsonify(error="No archived entries for this week."), 404
+    if request.args.get("download") == "1":
+        return category_summary(data, {}, f'tempo-archive-{week}-{period}-summary.csv')
+    return jsonify(data)
+
+
+@app.get("/api/history/summary")
+def download_history_summary():
+    try:
+        minutes, entries, dates, months = history_summary(
+            app.config["HISTORY_DIR"], request.args.get("q", ""),
+            request.args.get("category", ""), request.args.get("date", ""),
+        )
+    except OSError:
+        return jsonify(error="The log archive is unavailable."), 503
+    rows = [["Category", "Hours", "Share (%)", "Entries", "First date", "Last date", "Scope", "Month", "Top category", "Top category hours"]]
+    total = sum(minutes.values())
+    for name in sorted(minutes, key=lambda name: (-minutes[name], name)):
+        rows.append([spreadsheet_text(name), f"{minutes[name] / 60:.4f}",
+                     f"{minutes[name] / total * 100:.4f}", entries[name], dates[0], dates[-1], "Category", "", "", ""])
+    for month, summary in sorted(months.items(), reverse=True):
+        by_category = summary["minutes"]
+        top = min(by_category, key=lambda name: (-by_category[name], name))
+        rows.append(["", f"{sum(by_category.values()) / 60:.4f}", "", summary["entries"],
+                     "", "", "Monthly highlight", month, spreadsheet_text(top),
+                     f"{by_category[top] / 60:.4f}"])
+    return csv_attachment(rows, "tempo-log-history-summary.csv")
 
 
 @app.get("/health")
@@ -188,18 +236,29 @@ def export_summary():
             raise LogError("Category colors must be an object.")
     except (LogError, ValueError, OSError, sqlite3.Error) as exc:
         return jsonify(error=str(exc)), 400
-    output = io.StringIO(newline="")
-    writer = csv.writer(output)
-    writer.writerow(["Category", "Hours", "Share (%)", "Entries", "Color", "Period start", "Period end", "Occupied hours", "Overlap hours"])
+    return category_summary(data, colors, f'tempo-{data["start_date"]}-{period}-summary.csv')
+
+
+def spreadsheet_text(value):
+    return "'" + value if value.lstrip().startswith(("=", "+", "@", "-")) or value.startswith(("\t", "\r", "\n")) else value
+
+
+def category_summary(data, colors, filename):
+    rows = [["Category", "Hours", "Share (%)", "Entries", "Color", "Period start", "Period end", "Occupied hours", "Overlap hours"]]
     for category in data["categories"]:
         name = category["name"]
-        safe_name = "'" + name if name.startswith(("=", "+", "@", "-", "\t", "\r")) else name
         chosen_color = colors.get(name, category["color"])
         if not isinstance(chosen_color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", chosen_color):
             chosen_color = category["color"]
-        writer.writerow([safe_name, f'{category["minutes"] / 60:.4f}', f'{category["percent"]:.4f}', category["sessions"], chosen_color, data["start_date"], data["end_date"], f'{data["occupied_minutes"] / 60:.4f}', f'{data["overlap_minutes"] / 60:.4f}'])
+        rows.append([spreadsheet_text(name), f'{category["minutes"] / 60:.4f}', f'{category["percent"]:.4f}', category["sessions"], chosen_color, data["start_date"], data["end_date"], f'{data["occupied_minutes"] / 60:.4f}', f'{data["overlap_minutes"] / 60:.4f}'])
+    return csv_attachment(rows, filename)
+
+
+def csv_attachment(rows, filename):
+    output = io.StringIO(newline="")
+    csv.writer(output).writerows(rows)
     content = io.BytesIO(output.getvalue().encode("utf-8-sig"))
-    return send_file(content, mimetype="text/csv", as_attachment=True, download_name=f'tempo-{data["start_date"]}-{period}-summary.csv')
+    return send_file(content, mimetype="text/csv", as_attachment=True, download_name=filename)
 
 
 if __name__ == "__main__":

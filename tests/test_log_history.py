@@ -1,4 +1,5 @@
 import csv
+import io
 import tempfile
 import unittest
 from datetime import date, timedelta
@@ -85,6 +86,7 @@ class LogHistoryTests(unittest.TestCase):
     def test_directory_changes_and_invalid_files(self):
         self.assertEqual(self.client.get("/history").status_code, 200)
         self.assertEqual(self.search()["total"], 0)
+
         self.write("log.csv", [("2026-11-29", "08:30 - 09:00", "Original")])
         (self.directory / "broken.csv").write_text("Not a time log", encoding="utf-8")
         (self.directory / "notes.txt").write_text("Not an archive", encoding="utf-8")
@@ -96,3 +98,52 @@ class LogHistoryTests(unittest.TestCase):
         self.assertEqual(self.search(q="updated")["total"], 1)
         (self.directory / "log.csv").unlink()
         self.assertEqual(self.search()["total"], 0)
+
+    def test_archive_week_review_reuses_period_and_deduplication(self):
+        shared = ("2026-11-29", "09:00 - 11:00", "Make a plan", "Check budget")
+        self.write("midweek.csv", [shared], ("HOUSE", "FINANCE"))
+        self.write("full.csv", [
+            shared, ("2026-12-05", "23:30 - 00:30", "Close the week", ""),
+            ("2026-12-12", "09:00 - 10:00", "Saturday only", ""),
+        ], ("HOUSE", "FINANCE"))
+        self.assertEqual(self.client.get("/api/history/weeks").json["weeks"], [
+            {"start": "2026-12-06", "midweek": False}, {"start": "2026-11-29", "midweek": True},
+        ])
+        path = "/api/history/weeks/2026-11-29"
+        full = self.client.get(path + "/week").json
+        midweek = self.client.get(path + "/midweek").json
+        self.assertEqual((full["total_minutes"], full["entry_count"]), (150, 2))
+        self.assertEqual((midweek["total_minutes"], midweek["entry_count"]), (120, 1))
+        self.assertEqual(midweek["entries"][0]["allocated_minutes"], 60)
+        self.assertEqual(midweek["entries"][0]["note_sections"][0]["text"], "Make a plan")
+        download = self.client.get(path + "/week?download=1")
+        self.assertIn("archive-2026-11-29-week-summary.csv", download.headers["Content-Disposition"])
+        self.assertNotIn(b"Make a plan", download.data)
+        self.assertEqual(self.client.get("/api/history/weeks/invalid/week").status_code, 404)
+        self.assertEqual(self.client.get("/api/history/weeks/2026-12-06/midweek").status_code, 400)
+
+    def test_history_summary_uses_all_matching_rows_and_allocated_hours(self):
+        self.write("archive.csv", [
+            *(("2026-11-29", "09:00 - 11:00", f"Review topic {i}", "Private detail")
+              for i in range(PAGE_SIZE + 2)),
+            ("2026-11-30", "09:00 - 10:00", "Review other day", ""),
+        ], ("HOUSE", "=1+1"))
+        response = self.client.get("/api/history/summary", query_string={
+            "q": "review", "category": "=1+1", "date": "2026-11-29", "page": 2,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertIn("attachment", response.headers["Content-Disposition"])
+        rows = list(csv.DictReader(io.StringIO(response.data.decode("utf-8-sig"))))
+        self.assertEqual([{k: rows[0][k] for k in ("Category", "Hours", "Share (%)", "Entries", "First date", "Last date")}], [{"Category": "'=1+1", "Hours": "22.0000", "Share (%)": "100.0000",
+                                 "Entries": "22", "First date": "2026-11-29", "Last date": "2026-11-29"}])
+        self.assertEqual([(row["Month"], row["Top category"], row["Hours"], row["Entries"])
+                          for row in rows if row["Scope"] == "Monthly highlight"],
+                         [("2026-11", "'=1+1", "22.0000", "22")])
+        self.write("december.csv", [("2026-12-01", "09:00 - 12:00", "Review plans")])
+        all_rows = list(csv.DictReader(io.StringIO(
+            self.client.get("/api/history/summary", query_string={"q": "review"}).data.decode("utf-8-sig"))))
+        self.assertEqual([(row["Month"], row["Hours"], row["Entries"]) for row in all_rows
+                          if row["Scope"] == "Monthly highlight"],
+                         [("2026-12", "3.0000", "1"), ("2026-11", "45.0000", "23")])
+        self.assertNotIn(b"Private detail", response.data)

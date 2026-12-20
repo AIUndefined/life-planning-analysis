@@ -113,13 +113,21 @@ def parse_csv(content, period="week", filename="time-log.csv", include_notes=Tru
     records, blank_rows = read_log_records(content, include_notes)
     if not records:
         raise LogError("No categorized time entries found. Fill a category cell for each time slot.")
-    warnings = []
-    split_rows = sum(len(record["categories"]) > 1 for record in records)
     dates = [record["start"].date() for record in records]
-    first_day = min(dates)
-    week_start = first_day - timedelta(days=(first_day.weekday() + 1) % 7)
+    week_start = sunday_of(min(dates))
     if any(d < week_start or d >= week_start + timedelta(days=7) for d in dates):
         raise LogError("Upload one Sunday–Saturday week at a time.")
+    return analyze_week(records, week_start, period, filename, blank_rows)
+
+
+def sunday_of(day):
+    return day - timedelta(days=(day.weekday() + 1) % 7)
+
+
+def analyze_week(records, week_start, period, filename, blank_rows=0):
+    """Summarize records using the same calendar rules for uploads and archive reviews."""
+    warnings = []
+    split_rows = sum(len(record["categories"]) > 1 for record in records)
     day_count = PERIODS[period]
     window_start = datetime.combine(week_start, datetime.min.time())
     window_end = window_start + timedelta(days=day_count)

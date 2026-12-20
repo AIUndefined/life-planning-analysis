@@ -2,17 +2,83 @@
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const names = {HOUSE:"House",PRIORITIZATION:"Prioritization",INTERVIEW:"Interview","TOEIC/TOEFL":"TOEIC / TOEFL","TRAINING/CODING":"Training / Coding",LAW:"Law",FAMILY:"Family",FINANCE:"Finance",RELAXTION:"Relaxation","INDIVIDUAL-LEARNING":"Individual learning","INDIVIDUAL-LIFE":"Individual life"};
-const state = {period:"week",view:"overview",data:null,cache:{},files:{},file:null,request:0};
+const state = {period:"week",view:"overview",data:null,cache:{},files:{},file:null,request:0,weeks:[],currentWeek:null};
 
 const label = (name) => language === "zh-TW" && Object.hasOwn(categoryChinese,name) ? categoryChinese[name] : Object.hasOwn(names,name) ? names[name] : name;
 const hours = (minutes) => (minutes / 60).toLocaleString(language === "zh-TW" ? "zh-TW" : "en-US",{maximumFractionDigits:2});
 const color = (category) => category.color;
 const date = (value) => new Date(`${value}T12:00:00`);
 const dateLabel = (value,options={month:"short",day:"numeric"}) => date(value).toLocaleDateString(language === "zh-TW" ? "zh-TW" : "en-US",options);
+function weekRangeLabel(start, end) {
+  const first = date(start);
+  const last = date(end);
+  if (language === "zh-TW") {
+    const monthDay = day => `${day.getMonth() + 1}/${day.getDate()}`;
+    const lastYear = first.getFullYear() === last.getFullYear() ? "" : `${last.getFullYear()}/`;
+    return `${first.getFullYear()}/${monthDay(first)}–${lastYear}${monthDay(last)}`;
+  }
+  return new Intl.DateTimeFormat("en-US", {year:"numeric", month:"short", day:"numeric"}).formatRange(first, last);
+}
 function element(tag,className,text) {const node = document.createElement(tag); if(className) node.className = className; if(text !== undefined) node.textContent = className === "activity-note" && state.data && !state.data.is_demo ? text : tr(text); return node;}
 function swatch(value) {const dot = element("span","dot"); dot.style.backgroundColor = value; return dot;}
 function toast(message) {$("#toast").textContent = tr(message); $("#toast").hidden = false; clearTimeout(toast.timer); toast.timer = setTimeout(() => {$("#toast").hidden = true;},3000);}
-function setBusy(value) {$("#dashboard").setAttribute("aria-busy",String(value)); $("#export").disabled = value || !state.data; $$("[data-period]").forEach(button => {button.disabled = value;});}
+function setBusy(value) {
+  $("#dashboard").setAttribute("aria-busy",String(value));
+  $("#export").disabled = value || !state.data;
+  updateWeekNavigation(value);
+  const week = state.weeks.find(item => item.start === state.data?.archive_week);
+  $$("[data-period]").forEach(button => {
+    button.disabled = value || (button.dataset.period === "midweek" && week?.midweek === false);
+    button.title = !value && button.disabled ? tr("No Sunday–Wednesday entries for this week.") : "";
+  });
+}
+
+function reviewWeeks() {
+  if (!state.currentWeek) return state.weeks;
+  const weeks = state.weeks.filter(week => week.start !== state.currentWeek.start);
+  return [...weeks, state.currentWeek].sort((a,b) => b.start.localeCompare(a.start));
+}
+function weekIndex(weeks) {
+  return weeks.findIndex(week => week.start === state.data?.start_date);
+}
+function updateWeekNavigation(busy = $("#dashboard").getAttribute("aria-busy") === "true") {
+  const weeks = reviewWeeks();
+  const index = weekIndex(weeks);
+  $("#review-older").disabled = busy || index < 0 || index >= weeks.length - 1;
+  $("#review-newer").disabled = busy || index <= 0;
+  $("#review-latest").disabled = busy || !weeks.length || index === 0;
+}
+function openReviewWeek(week) {
+  if (!week) return;
+  if (!week.current) {
+    return loadPeriod(week.midweek === false ? "week" : state.period, false, week.start);
+  }
+  const period = state.period;
+  const archive = state.weeks.find(item => item.start === week.start);
+  if (period === week.period || state.cache[period]?.start_date === week.start) {
+    return loadPeriod(period);
+  }
+  if (archive && (period === "week" || archive.midweek)) {
+    return loadPeriod(period, false, week.start);
+  }
+  return loadPeriod(week.period);
+}
+function stepWeek(offset) {
+  const weeks = reviewWeeks();
+  const index = weekIndex(weeks);
+  if (index >= 0) return openReviewWeek(weeks[index + offset]);
+}
+
+async function loadReviewWeeks() {
+  try {
+    const response = await fetch("/api/history/weeks");
+    if (!response.ok) throw new Error();
+    state.weeks = (await response.json()).weeks;
+    setBusy($("#dashboard").getAttribute("aria-busy") === "true");
+  } catch {
+    toast("Could not load archived weeks.");
+  }
+}
 
 // IndexedDB preserves CSV bytes (including their original encoding) and analysis per period.
 function uploadStore(mode, operation) {
@@ -57,10 +123,21 @@ async function restoreUploads() {
   return loadPeriod(state.period);
 }
 
-async function loadPeriod(period,example=false) {
+async function loadPeriod(period,example=false,archiveWeek="") {
   const current = ++state.request;
   setBusy(true); $("#load-error").hidden = true; $("#load-error").textContent = "";
   try {
+    if (archiveWeek) {
+      const response = await fetch(`/api/history/weeks/${archiveWeek}/${period}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load this week.");
+      if (current !== state.request) return;
+      state.period = period;
+      state.data = data;
+      resetFilters();
+      render();
+      return;
+    }
     let data = example ? null : state.cache[period];
     if(!example) {
       const response=await fetch(`/api/shared/${period}`,{cache:"no-store"});
@@ -77,19 +154,25 @@ async function loadPeriod(period,example=false) {
     if(current !== state.request) return;
     state.period = period; state.data = data; resetFilters(); render();
     try {await persistUploads();} catch(_) {toast("Browser storage is unavailable. Uploaded CSVs will not survive a reload.");}
-  } catch(error) {if(current === state.request) {$("#load-error").textContent = tr(`${error.message} You can upload your CSV to get started.`); $("#load-error").hidden = !["overview","log"].includes(state.view);}}
+  } catch(error) {if(current === state.request) {$("#load-error").textContent = tr(archiveWeek ? error.message : `${error.message} You can upload your CSV to get started.`); $("#load-error").hidden = !["overview","log"].includes(state.view);}}
   finally {if(current === state.request) setBusy(false);}
 }
 function render() {
   if(!state.data) return;
+  if(!state.data.archive_week) {
+    state.currentWeek = {start: state.data.start_date, period: state.data.period, current: true};
+  }
+  updateWeekNavigation();
   const data = state.data;
   $$("[data-period]").forEach(button => {const selected = button.dataset.period === state.period; button.classList.toggle("selected",selected); button.setAttribute("aria-pressed",String(selected));});
   $("#upload-period").value = state.period;
-  $("#date-range").textContent = tr(`${dateLabel(data.start_date)} – ${dateLabel(data.end_date,{month:"short",day:"numeric",year:"numeric"})}`);
-  $("#source-label").textContent = tr(`${data.is_demo ? "Example dataset" : data.filename} · ${data.entry_count} entries`);
+  $("#date-range").textContent = weekRangeLabel(data.start_date, data.end_date);
+  const source = data.archive_week ? tr("Archived week") : data.is_demo ? tr("Example dataset") : data.filename;
+  const entryCount = tr(`${data.entry_count} ${data.entry_count === 1 ? "entry" : "entries"}`);
+  $("#source-label").textContent = `${source} · ${entryCount}`;
   if(data.shared) $("#source-label").textContent += ` · ${tr("Shared CSV")}`;
   $("#source-label").title = data.filename + (data.shared ? ` · ${tr("Shared CSV")} · ${new Date(data.shared_updated_at).toLocaleString(language === "zh-TW" ? "zh-TW" : "en-US")}` : "");
-  $("#load-example").hidden = data.is_demo;
+  $("#load-example").hidden = data.is_demo || !!data.archive_week;
   $("#nav-count").textContent = tr(data.entry_count);
   $("#total-hours").textContent = tr(hours(data.total_minutes));
   $("#average-hours").textContent = tr(hours(data.average_minutes));
@@ -298,6 +381,10 @@ function selectFile(file) {
 }
 function exportSummary() {
   if(!state.data) return;
+  if(state.data.archive_week) {
+    location.href = `/api/history/weeks/${state.data.archive_week}/${state.period}?download=1`;
+    return;
+  }
   const form = element("form"); form.method = "POST"; form.action = "/api/export"; form.enctype = "multipart/form-data"; form.hidden = true;
   const fields = {period:state.period,colors:"{}"};
   if(state.data.is_demo) fields.demo = state.period;
@@ -307,7 +394,10 @@ function exportSummary() {
   document.body.append(form); form.submit(); form.remove();
 }
 $$("[data-view]").forEach(button => button.addEventListener("click",() => showView(button.dataset.view)));
-$$("[data-period]").forEach(button => button.addEventListener("click",() => loadPeriod(button.dataset.period)));
+$$("[data-period]").forEach(button => button.addEventListener("click",() => loadPeriod(button.dataset.period, false, state.data?.archive_week)));
+$("#review-older").addEventListener("click",() => stepWeek(1));
+$("#review-newer").addEventListener("click",() => stepWeek(-1));
+$("#review-latest").addEventListener("click",() => openReviewWeek(reviewWeeks()[0]));
 ["#upload-open","#sidebar-upload"].forEach(selector => $(selector).addEventListener("click",openUpload));
 $("#template-open").addEventListener("click", openTemplates);
 $("#template-date").addEventListener("change", updateTemplateDownloads);
@@ -348,3 +438,4 @@ function restoreView() {
 window.addEventListener("popstate",restoreView);
 restoreView();
 restoreUploads();
+loadReviewWeeks();

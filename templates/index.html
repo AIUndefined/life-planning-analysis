@@ -53,7 +53,12 @@
   <div class="page-heading"><div><h1 id="page-title">Weekly time overview</h1><p id="page-subtitle" hidden></p></div><div class="page-actions"><button type="button" class="secondary-button" id="template-open"><svg><use href="#i-download"/></svg>Download template</button><button class="primary-button" id="upload-open"><svg><use href="#i-upload"/></svg>Upload CSV</button></div></div>
   <section class="period-toolbar" aria-label="Analysis period">
    <div class="period-switch" role="group" aria-label="Period type"><button data-period="midweek">Midweek <span>Sun–Wed</span></button><button data-period="week" class="selected" aria-pressed="true">Full week <span>Sun–Sat</span></button></div>
-   <div class="date-chip"><svg><use href="#i-calendar"/></svg><span id="date-range">Loading your week…</span></div>
+   <div class="week-review" role="group" aria-label="Weekly review">
+    <button id="review-older" type="button" aria-label="Older week" disabled>‹</button>
+    <div class="date-chip"><svg aria-hidden="true"><use href="#i-calendar"/></svg><span id="date-range" aria-live="polite">Loading your week…</span></div>
+    <button id="review-newer" type="button" aria-label="Newer week" disabled>›</button>
+    <button id="review-latest" type="button" disabled>Latest week</button>
+   </div>
   </section>
   <div class="source-row"><div class="source-label"><svg><use href="#i-file"/></svg><span id="source-label">Opening example dataset…</span><button class="text-button" id="load-example" hidden>Load example</button></div><button class="export-button" id="export" disabled><svg><use href="#i-download"/></svg>Export summary</button></div>
   <div id="load-error" class="error-banner" role="alert" hidden></div>
@@ -118,7 +123,10 @@
      <div class="history-status-row">
       <h2 id="history-scope">All entries</h2>
       <p id="history-status" role="status" tabindex="-1"></p>
-      <button id="history-reload" type="button" class="secondary-button"><svg aria-hidden="true"><use href="#i-file"/></svg>Reload logs</button>
+      <div class="history-actions">
+       <a id="history-export" class="secondary-button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg>Download review summary</a>
+       <button id="history-reload" type="button" class="secondary-button"><svg aria-hidden="true"><use href="#i-file"/></svg>Reload logs</button>
+      </div>
       <button id="history-retry" type="button" class="secondary-button" hidden>Retry</button>
      </div>
      <div id="history-results"></div>

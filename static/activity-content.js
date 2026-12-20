@@ -46,6 +46,44 @@ const ActivityContent = (() => {
     }
     node.append(code);
   }
+
+  function flowchartTree(source) {
+    const [header,...lines] = source.trim().split("\n");
+    if (!/^(?:flowchart|graph)\s+(TD|TB|LR|RL|BT)$/i.test(header.trim()) || lines.length > 80) return null;
+    const labels = new Map();
+    const children = new Map();
+    const parents = new Map();
+    const nodePattern = String.raw`(\w+)(?:\["([^"\n]{1,160})"\])?`;
+    const node = new RegExp("^" + nodePattern + "$");
+    const edge = new RegExp("^" + nodePattern + "\\s*-->\\s*" + nodePattern + "$");
+    function add(id, label) {
+      if (label !== undefined || !labels.has(id)) labels.set(id, label ?? id);
+      if (!children.has(id)) children.set(id, []);
+    }
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line || /^classDef \w+ [\w:#, -]+$/.test(line) || /^class [\w,]+ \w+$/.test(line)) continue;
+      const connection = line.match(edge);
+      if (connection) {
+        const [,from,fromLabel,to,toLabel] = connection;
+        if (parents.has(to)) return null;
+        add(from,fromLabel);
+        add(to,toLabel);
+        parents.set(to,from);
+        children.get(from).push(to);
+      } else {
+        const declaration = line.match(node);
+        if (!declaration?.[2]) return null;
+        add(declaration[1],declaration[2]);
+      }
+    }
+    const roots = [...labels.keys()].filter(id => !parents.has(id));
+    if (roots.length !== 1 || labels.size < 2 || labels.size > 40) return null;
+    const queue = [roots[0]];
+    for (let i = 0; i < queue.length; i++) queue.push(...children.get(queue[i]));
+    if (queue.length !== labels.size) return null;
+    return {root: roots[0], labels, children};
+  }
   const codeName="[A-Za-z_]\\w*(?:(?:\\.|->)[A-Za-z_]\\w*|\\[[^\\]\\n]+\\])*";
   const callStart=new RegExp(`^${codeName}\\s*\\(`);
   const assignment=new RegExp(`^(?:${codeName}\\s*(?:[+*/%&|^-]?=)(?!=).+|(?:\\+\\+|--)${codeName}|${codeName}(?:\\+\\+|--));$`);
@@ -313,10 +351,81 @@ const ActivityContent = (() => {
       if(branches.some(branch=>!branch.items.length))return null;
       return {root:roots[0],branches,outcomes};
     };
-    const diagramBlock=text=>{
+    const diagramSource = pre => {
+      const source=document.createElement("details"),label=document.createElement("summary");
+      source.className="architecture-source";
+      label.textContent=typeof tr==="function"?tr("Original diagram"):"Original diagram";
+      source.append(label,pre);
+      return source;
+    };
+    // Only convert a vertical sequence with two unambiguous outcome columns.
+    const splitFlow = text => {
+      const rows = text.trim().split("\n").map(row => row.trim());
+      const fork = rows.findIndex(row => /^┌─+┴─+┐$/.test(row));
+      if (fork % 3 !== 2 || rows[fork-1] !== "│" || rows.length < fork+5) return null;
+      const steps = [];
+      for (let i=0; i<fork-1; i+=3) {
+        if (!rows[i] || /[│▼┌┐]/.test(rows[i]) || rows[i+1] !== "│") return null;
+        if (i+2 !== fork && rows[i+2] !== "▼") return null;
+        steps.push(rows[i]);
+      }
+      if (!/^│\s+│$/.test(rows[fork+2]) || !/^▼\s+▼$/.test(rows[fork+3])) return null;
+      const columns = [rows[fork+1], ...rows.slice(fork+4)].map(row => row.split(/\s{2,}/));
+      if (columns.some(pair => pair.length !== 2 || pair.some(value => /[│▼┌┐]/.test(value)))) return null;
+      return {steps, columns};
+    };
+    const diagramBlock=(text,tree=null,flow=splitFlow(text))=>{
       text=trimBlankLines(text);if(!text.trim())return;
       const pre=document.createElement("pre"),code=document.createElement("code");
       pre.className="activity-diagram";pre.tabIndex=0;code.textContent=text;pre.append(code);
+      if (tree) {
+        const figure = document.createElement("figure");
+        figure.className = "activity-architecture activity-flowchart";
+        const title = document.createElement("figcaption");
+        title.className = "architecture-root";
+        title.textContent = tree.labels.get(tree.root);
+        const list = parent => {
+          const items = document.createElement("ul");
+          for (const id of tree.children.get(parent)) {
+            const item = document.createElement("li");
+            const label = document.createElement("span");
+            label.textContent = tree.labels.get(id);
+            item.append(label);
+            if (tree.children.get(id).length) item.append(list(id));
+            items.append(item);
+          }
+          return items;
+        };
+        const branches = list(tree.root);
+        branches.className = "activity-flowchart-branches";
+        figure.append(title,branches,diagramSource(pre));
+        root.append(figure);
+        return;
+      }
+      if (flow) {
+        const figure = document.createElement("figure");
+        figure.className = "activity-architecture activity-split";
+        for (const step of flow.steps) {
+          const node = document.createElement("div");
+          node.className = "architecture-root";
+          node.textContent = step;
+          figure.append(node);
+        }
+        const branches = document.createElement("div");
+        branches.className = "architecture-branches";
+        flow.columns[0].forEach((name, index) => {
+          const card = document.createElement("section");
+          const heading = document.createElement("h5");
+          heading.textContent = name;
+          const result = document.createElement("div");
+          result.textContent = flow.columns.slice(1).map(pair => pair[index]).join(" ");
+          card.append(heading, result);
+          branches.append(card);
+        });
+        figure.append(branches, diagramSource(pre));
+        root.append(figure);
+        return;
+      }
       const architecture=architectureParts(text);
       if(!architecture){root.append(pre);return;}
       const figure=document.createElement("figure");figure.className="activity-architecture";
@@ -334,9 +443,7 @@ const ActivityContent = (() => {
         for(const text of architecture.outcomes){const item=document.createElement("li");inline(item,text);outcomes.append(item);}
         figure.append(outcomes);
       }
-      const source=document.createElement("details"),sourceLabel=document.createElement("summary");source.className="architecture-source";
-      sourceLabel.textContent=typeof tr==="function"?tr("Original diagram"):"Original diagram";
-      source.append(sourceLabel,pre);figure.append(source);root.append(figure);
+      figure.append(diagramSource(pre));root.append(figure);
     };
     const codeBlock=(text,inferred=false,parent=root)=>{
       text=trimBlankLines(text);if(!text.trim())return;
@@ -377,7 +484,11 @@ const ActivityContent = (() => {
     };
     const emitFence=()=>{
       const text=fenced.join("\n");
-      if(fenceCaption && text.trim()){
+      const tree = technicalLists && ["", "mermaid"].includes(fenceType) && flowchartTree(text);
+      const flow = !fenceType && splitFlow(text);
+      if(flow)diagramBlock(text,null,flow);
+      else if(tree)diagramBlock(text,tree);
+      else if(fenceCaption && text.trim()){
         const figure=document.createElement("figure"),caption=document.createElement("figcaption");
         figure.className="activity-code-example";
         inline(caption,fenceCaption);
@@ -398,7 +509,9 @@ const ActivityContent = (() => {
         let next=i+1;
         while(next<lines.length && !lines[next].trim())next++;
         const opening=lines[next]?.match(fenceLine);
-        if(opening && !diagramFence.test(opening[2].trim())){
+        const type = opening?.[2].trim().toLowerCase();
+        const firstLine = lines[next+1]?.trim() || "";
+        if(opening && type !== "mermaid" && !diagramFence.test(type) && !/^(?:flowchart|graph)\s/i.test(firstLine)){
           fenceCaption=line.trim();
           fence=opening;
           i=next;

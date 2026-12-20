@@ -138,6 +138,7 @@ const LogHistory = (() => {
     $("#history-results").setAttribute("aria-busy", "true");
     $("#history-pagination").hidden = true;
     $("#history-retry").hidden = true;
+    $("#history-export").hidden = true;
     $("#history-clear").disabled = !query && !category && !selectedDate;
     try {
       const response = await fetch(`/api/history?${params}`, {signal:controller.signal});
@@ -161,6 +162,8 @@ const LogHistory = (() => {
       skipped.hidden = !data.skipped_files.length;
       skipped.textContent = tr("Could not read these CSV files") + " · " + data.skipped_files.join(", ");
       if (data.total) {
+        $("#history-export").href = `/api/history/summary?${new URLSearchParams({q:query, category, date:selectedDate})}`;
+        $("#history-export").hidden = false;
         const first = (page - 1) * data.page_size + 1;
         const last = first + data.entries.length - 1;
         let count = entryCount(data.total);
@@ -197,6 +200,7 @@ const LogHistory = (() => {
     function scheduleSearch(event) {
       clearTimeout(timer);
       request?.abort();
+      $("#history-export").hidden = true;
       if (!event.isComposing) timer = setTimeout(applyFilters, 180);
     }
     search.addEventListener("input", scheduleSearch);
@@ -229,7 +233,10 @@ const LogHistory = (() => {
       selectedDate = "";
       load();
     });
-    $("#history-reload").addEventListener("click", () => load(page, false, true));
+    $("#history-reload").addEventListener("click", async () => {
+      await load(page, false, true);
+      loadReviewWeeks();
+    });
     $("#history-retry").addEventListener("click", () => load(page));
     $("#history-prev").addEventListener("click", () => load(page - 1, true));
     $("#history-next").addEventListener("click", () => load(page + 1, true));
